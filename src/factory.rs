@@ -4,7 +4,7 @@ use crate::Error;
 use crate::config::ConnectionConfig;
 use crate::hashids::Hashids;
 
-/// 工厂：唯一构建 `Hashids` 的地方。
+/// 工厂：`HashidsManager` 内部统一构建 `Hashids` 的入口。
 #[derive(Debug, Clone, Copy, Default)]
 pub struct HashidsFactory;
 
@@ -21,7 +21,7 @@ impl HashidsFactory {
     ///
     /// 仅当配置了自定义字母表且其非法时返回 [`Error`]：
     /// 去重后不足 16 个唯一字符（[`Error::AlphabetTooShort`]）、
-    /// 包含空格（[`Error::AlphabetWithSpace`]），或包含 NUL 字符
+    /// 包含空白字符（[`Error::AlphabetWithSpace`]），或包含 NUL 字符
     /// （[`Error::AlphabetWithNul`]）。
     pub fn make(&self, config: &ConnectionConfig) -> Result<Hashids, Error> {
         match config.alphabet.as_deref() {

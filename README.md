@@ -59,7 +59,7 @@ hashids-rust/
 │   ├── hashids.rs                   # 内核算法：encode/decode/encode_hex/decode_hex
 │   ├── config.rs                    # Config / ConnectionConfig（default + connections）
 │   ├── error.rs                     # Error：非法输入与字母表校验
-│   ├── factory.rs                   # HashidsFactory：唯一构造点
+│   ├── factory.rs                   # HashidsFactory：Manager 内部统一构造入口
 │   ├── manager.rs                   # 核心：多连接解析、实例缓存、默认连接代理
 │   ├── guard.rs                     # 原生 Guard（请求守卫）：不依赖任何框架的入口
 │   ├── mascot.rs                    # 项目宠物「哈希迪 Hashy」的 ASCII 版
@@ -71,7 +71,7 @@ hashids-rust/
 │   └── mascot.rs                    # cargo run --example mascot 打印宠物问候
 ├── tests/
 │   ├── vectors.rs                   # hashids 官方测试向量全量用例
-│   ├── manager.rs · guard.rs · factory.rs · mascot.rs
+│   ├── manager.rs · guard.rs · factory.rs · mascot.rs · property.rs
 │   └── integrations/                # 八个框架各一个端到端用例
 ├── docs/
 │   ├── mascot.svg                   # 项目宠物「哈希迪 Hashy」
@@ -100,7 +100,7 @@ hashids-rust/
 | 核心层 | 多连接管理与实例构建，**不依赖任何框架** | `src/manager.rs`、`src/factory.rs`、`src/guard.rs` |
 | 内核算法 | 实际编解码实现，**零依赖** | `src/hashids.rs` |
 
-核心层是整个包的重心：`HashidsManager` 持有配置，`connection()` 按需构建并缓存连接（`Arc` 复用），`encode()/decode()` 等代理方法转发到默认连接；`HashidsFactory::make()` 是唯一构造 `Hashids` 的地方。`Guard` 在接线期一次性解析默认连接、快速失败，此后编解码不可失败。八个框架适配加起来约 400 行——它们只负责把内核接进各自的状态机制。
+核心层是整个包的重心：`HashidsManager` 持有配置，`connection()` 按需构建并缓存连接（`Arc` 复用），`encode()/decode()` 等代理方法转发到默认连接；`HashidsManager` 内部统一经 `HashidsFactory::make()` 构造 `Hashids`。`Guard` 在接线期一次性解析默认连接、快速失败，此后编解码不可失败。八个框架适配加起来约 450 行——它们只负责把内核接进各自的状态机制。
 
 ## 功能设计
 
@@ -159,9 +159,9 @@ hashids-rust = "3.0"
 | `salvo` | Salvo 1 | `Router::hoop(HashidsInjector::new(manager))` |
 | `warp` | Warp 0.4 | `hashids(manager)` → Filter |
 | `bee` | bee-rust（`bee_router` 1） | `HashidsFilter` 或直接配合 axum 提取器 |
-| `ecat` | e-cat（`ecat` 4） | `router.layer(hashids_layer(guard))` |
+| `ecat` | e-cat（`ecat` 12） | `router.layer(hashids_layer(guard))` |
 
-> **运行环境**：核心（默认 feature）需要 Rust **1.85+**。框架适配的 MSRV 以各框架 crate 自身为准——Actix Web 4.18 需 **1.89+**、Salvo 1.1 需 **1.95+**，`--all-features` 实际按最高的 **1.95** 计。
+> **运行环境**：核心（默认 feature）需要 Rust **1.85+**。框架适配的 MSRV 以各框架 crate 自身为准——Actix Web 4.25 需 **1.89+**、Rocket 0.5.5 需 **1.89+**、Salvo 1.1 需 **1.95+**，`--all-features` 实际按最高的 **1.95** 计。
 >
 > **包名说明**：crates.io 上另有一个 2015 年停更的同名 `hashids` crate。本包的实际 crate 名为 `hashids-rust`，库名为 `hashids`（代码里写 `use hashids::...`）；同时依赖两者时请注意区分。
 
@@ -187,7 +187,7 @@ let config = Config::new()
 
 - `default`：默认连接名（如 `main`）；缺省或为空时按 `main` 处理。
 - `connections`：连接名 => `salt`、`min_hash_length`（最短哈希长度，不设上限、由调用方保证合理）、可选 `alphabet`。
-- 字母表校验：去重后至少 16 个唯一字符；不得含空格；不得含 NUL 字符（U+0000），错误变体 `AlphabetWithNul`。
+- 字母表校验：去重后至少 16 个唯一字符；不得含空白字符（空格、制表符、换行等 Unicode 空白，错误变体 `AlphabetWithSpace`）；不得含 NUL 字符（U+0000，错误变体 `AlphabetWithNul`）。
 
 ## 原生用法（Guard）
 

@@ -59,7 +59,7 @@ hashids-rust/
 │   ├── hashids.rs                   # core algorithm: encode/decode/encode_hex/decode_hex
 │   ├── config.rs                    # Config / ConnectionConfig (default + connections)
 │   ├── error.rs                     # Error: invalid input and alphabet validation
-│   ├── factory.rs                   # HashidsFactory: the single construction point
+│   ├── factory.rs                   # HashidsFactory: the manager's unified construction entry
 │   ├── manager.rs                   # core: multi-connection resolution, instance cache, default-connection proxy
 │   ├── guard.rs                     # native Guard (request guard): a framework-free entry point
 │   ├── mascot.rs                    # ASCII edition of the project mascot “Hashy”
@@ -71,7 +71,7 @@ hashids-rust/
 │   └── mascot.rs                    # cargo run --example mascot prints the mascot greeting
 ├── tests/
 │   ├── vectors.rs                   # the full official hashids test vectors
-│   ├── manager.rs · guard.rs · factory.rs · mascot.rs
+│   ├── manager.rs · guard.rs · factory.rs · mascot.rs · property.rs
 │   └── integrations/                # one end-to-end case per framework
 ├── docs/
 │   ├── mascot.svg                   # the project mascot “Hashy”
@@ -100,7 +100,7 @@ hashids-rust/
 | Core layer | multi-connection management and instance construction, **framework-agnostic** | `src/manager.rs`, `src/factory.rs`, `src/guard.rs` |
 | Kernel algorithm | the actual encode/decode implementation, **zero dependencies** | `src/hashids.rs` |
 
-The core layer is the package's center of gravity: `HashidsManager` holds the configuration, `connection()` builds and caches connections on demand (`Arc` reuse), and proxy methods such as `encode()/decode()` forward to the default connection; `HashidsFactory::make()` is the only place a `Hashids` is constructed. `Guard` resolves the default connection once at wiring time and fails fast, after which encode/decode cannot fail. The eight framework adapters add up to roughly 400 lines — their only job is wiring the kernel into each framework's state mechanism.
+The core layer is the package's center of gravity: `HashidsManager` holds the configuration, `connection()` builds and caches connections on demand (`Arc` reuse), and proxy methods such as `encode()/decode()` forward to the default connection; `HashidsManager` constructs `Hashids` only through `HashidsFactory::make()`. `Guard` resolves the default connection once at wiring time and fails fast, after which encode/decode cannot fail. The eight framework adapters add up to roughly 450 lines — their only job is wiring the kernel into each framework's state mechanism.
 
 ## Feature Design
 
@@ -159,9 +159,9 @@ Enable framework adapters as needed (none are compiled by default):
 | `salvo` | Salvo 1 | `Router::hoop(HashidsInjector::new(manager))` |
 | `warp` | Warp 0.4 | `hashids(manager)` → Filter |
 | `bee` | bee-rust (`bee_router` 1) | `HashidsFilter` or use with the axum extractor directly |
-| `ecat` | e-cat (`ecat` 4) | `router.layer(hashids_layer(guard))` |
+| `ecat` | e-cat (`ecat` 12) | `router.layer(hashids_layer(guard))` |
 
-> **Runtime requirements**: the core (default features) requires Rust **1.85+**. The MSRV of each framework adapter follows the framework crate itself — Actix Web 4.18 needs **1.89+** and Salvo 1.1 needs **1.95+**, so `--all-features` effectively targets the highest, **1.95**.
+> **Runtime requirements**: the core (default features) requires Rust **1.85+**. The MSRV of each framework adapter follows the framework crate itself — Actix Web 4.25 needs **1.89+**, Rocket 0.5.5 needs **1.89+**, and Salvo 1.1 needs **1.95+**, so `--all-features` effectively targets the highest, **1.95**.
 >
 > **Package name**: crates.io hosts another `hashids` crate under the same name, unmaintained since 2015. This package's actual crate name is `hashids-rust`, with the library name `hashids` (write `use hashids::...` in code); mind the distinction when depending on both.
 
@@ -187,7 +187,7 @@ let config = Config::new()
 
 - `default`: the default connection name (e.g. `main`); when absent or empty it is treated as `main`.
 - `connections`: connection name => `salt`, `min_hash_length` (the minimum hash length; no upper bound — the caller keeps it reasonable), and an optional `alphabet`.
-- Alphabet validation: at least 16 unique characters after deduplication; no spaces; no NUL character (U+0000) — error variant `AlphabetWithNul`.
+- Alphabet validation: at least 16 unique characters after deduplication; no whitespace (spaces, tabs, newlines, and other Unicode whitespace — error variant `AlphabetWithSpace`); no NUL character (U+0000 — error variant `AlphabetWithNul`).
 
 ## Native Usage (Guard)
 

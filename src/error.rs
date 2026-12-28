@@ -14,7 +14,7 @@ pub enum Error {
     ConnectionNotConfigured(String),
     /// 字母表去重后不足 16 个唯一字符。
     AlphabetTooShort,
-    /// 字母表包含空格。
+    /// 字母表包含空白字符（空格、制表符、换行等 Unicode 空白）。
     AlphabetWithSpace,
     /// 字母表包含 NUL 字符（U+0000）。
     AlphabetWithNul,
@@ -32,7 +32,7 @@ impl fmt::Display for Error {
                 "The Hashids alphabet must contain at least 16 unique characters."
             ),
             Self::AlphabetWithSpace => {
-                write!(f, "The Hashids alphabet can't contain spaces.")
+                write!(f, "The Hashids alphabet can't contain whitespace.")
             }
             Self::AlphabetWithNul => {
                 write!(f, "The Hashids alphabet can't contain the NUL character.")

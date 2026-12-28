@@ -1,6 +1,6 @@
 [package]
 name = "hashids-rust"
-version = "3.0.2"
+version = "3.0.3"
 edition = "2024"
 rust-version = "1.85"
 description = "Hashids for Rust: native implementation plus multi-framework integration (Axum, Actix Web, Rocket, Poem, Salvo, Warp, bee-rust, e-cat), with a multi-connection Manager + Factory API."
@@ -43,9 +43,11 @@ missing_docs = "warn"
 
 [dependencies]
 axum = { version = "0.8.9", optional = true, default-features = false }
-# 最低 4.18.2（actix-http 3.20.3）：修复 RUSTSEC-2026-0446/0447/0448/0455。
-actix-web = { version = "4.18.2", optional = true, default-features = false }
-rocket = { version = "0.5.1", optional = true, default-features = false }
+# 最低 4.25.1（actix-http 3.25）：修复 RUSTSEC-2026-0552/0553/0554
+# （此前 4.18.2 已修复 RUSTSEC-2026-0446/0447/0448/0455）。
+actix-web = { version = "4.25.1", optional = true, default-features = false }
+# 最低 0.5.5（rocket_http 要求 cookie ^0.18.4）：修复 RUSTSEC-2026-0594。
+rocket = { version = "0.5.5", optional = true, default-features = false }
 # poem 的 addr.rs 在 unix 上无条件引用 tokio::net::unix，而该模块由 poem 的
 # 默认 feature `server`（→ tokio/net）启用；裁掉默认 feature 会导致 poem 自身
 # 编译失败（poem 3.1.12 的缺陷），因此这里保留其默认 feature。
@@ -60,12 +62,15 @@ tower = { version = "0.5.3", features = ["util"] }
 axum = "0.8.9"
 # 只测提取器，不需要 actix 的 http2/压缩/cookie 默认特性；关掉后也不再拖入
 # 有未修复 DoS 通告的 h2 0.3（RUSTSEC-2026-0258）。
-actix-web = { version = "4.18.2", default-features = false, features = ["macros"] }
+actix-web = { version = "4.25.1", default-features = false, features = ["macros"] }
 # 测试只走 HTTP/1；关闭 http2 默认特性，避免拖入有未修复通告的 h2 0.3。
-rocket = { version = "0.5.1", default-features = false }
+rocket = { version = "0.5.5", default-features = false }
 poem = { version = "3.1.12", features = ["test"] }
 salvo = { version = "1.0.1", features = ["test"] }
 warp = { version = "0.4.3", features = ["test"] }
+# 仅测试用：bee_template → tera 1 → chrono-tz 0.9 → chrono 0.4 被
+# RUSTSEC-2026-0543/0555/0559 标为 unmaintained；上游仍锁 tera ^1 / chrono-tz ^0.9，
+# 无可用修复版本（不影响默认特性与发布产物）。
 bee_router = "1.2.3"
 bee_cache = "1.2.3"
 bee_session = "1.2.3"

@@ -12,7 +12,7 @@
 //! | `salvo` | salvo 1 | Depot 注入器（`.hoop()`）+ `DepotHashids` 扩展 |
 //! | `warp`  | warp 0.4 | Filter 组合（接线期解析、快速失败） |
 //! | `bee`   | bee_router 1 | 原生 `Filter` 钩子注入 `Context`（底层即 axum） |
-//! | `ecat`  | ecat 4 | axum `Extension` 层（e-cat 的 HTTP 传输就是 axum Router） |
+//! | `ecat`  | ecat 12 | axum `Extension` 层（e-cat 的 HTTP 传输就是 axum Router） |
 
 #[cfg(feature = "actix")]
 #[cfg_attr(docsrs, doc(cfg(feature = "actix")))]

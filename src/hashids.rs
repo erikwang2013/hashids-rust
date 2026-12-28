@@ -47,20 +47,20 @@ impl Hashids {
     /// 由 salt / 最短长度 / 字母表构建实例。
     ///
     /// 字母表先去除重复字符（保留首次出现），再校验：至少 16 个唯一字符、
-    /// 不含空格、不含 NUL 字符。`min_hash_length` 由调用方保证取值合理：
+    /// 不含空白字符（Unicode 空白，避免与解码时的 `trim` 冲突）、不含 NUL 字符。`min_hash_length` 由调用方保证取值合理：
     /// padding 循环会按所需长度真实分配并扩展，没有人为上限。
     ///
     /// # Errors
     ///
     /// - [`Error::AlphabetTooShort`]：去重后不足 16 个唯一字符；
-    /// - [`Error::AlphabetWithSpace`]：字母表含空格；
+    /// - [`Error::AlphabetWithSpace`]：字母表含空白字符；
     /// - [`Error::AlphabetWithNul`]：字母表含 NUL 字符（内部取模会除零）。
     pub fn new(salt: &str, min_hash_length: usize, alphabet: &str) -> Result<Self, Error> {
         let mut alphabet = dedup_chars(alphabet);
         if alphabet.len() < 16 {
             return Err(Error::AlphabetTooShort);
         }
-        if alphabet.contains(&' ') {
+        if alphabet.iter().any(|c| c.is_whitespace()) {
             return Err(Error::AlphabetWithSpace);
         }
         if alphabet.contains(&'\0') {
@@ -419,6 +419,23 @@ mod tests {
             Hashids::new("", 0, "a cdefghijklmnopqrstuvwxyz").unwrap_err(),
             Error::AlphabetWithSpace
         );
+    }
+
+    #[test]
+    fn alphabet_must_not_contain_whitespace() {
+        // 任何会被 decode 的 trim 剥掉的字符都不能进字母表，否则首字符为
+        // 空白时编码结果无法往返。
+        for alphabet in [
+            "abcdefghijklmno\t",
+            "abcdefghijklmno\n",
+            "abcdefghijklmno\u{3000}",
+        ] {
+            assert_eq!(
+                Hashids::new("", 0, alphabet).unwrap_err(),
+                Error::AlphabetWithSpace,
+                "alphabet {alphabet:?}"
+            );
+        }
     }
 
     #[test]
